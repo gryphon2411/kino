@@ -250,6 +250,10 @@ cluster workflow.
   install or upgrade, before `trend_service` is applied.
 - Broker auto topic creation is disabled through an additive broker override, so
   future shared topics must be declared intentionally in infra.
+- Single-node local Kafka pins `offsets.topic.replication.factor`,
+  `transaction.state.log.replication.factor`,
+  `transaction.state.log.min.isr`, and `default.replication.factor` to `1` so
+  consumer groups and Kafka Streams can initialize `__consumer_offsets`.
 - This flow does not reconcile an already-existing topic with the wrong shape or
   configuration; legacy drift must be corrected separately.
 
