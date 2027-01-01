@@ -1,5 +1,5 @@
 # Use the official Gradle image from the openjdk Docker Hub page
-FROM gradle:8.4-jdk17 AS builder
+FROM gradle:8.7-jdk17 AS builder
 
 # Add Maintainer Info
 LABEL maintainer="eido.askayo@gmail.com"

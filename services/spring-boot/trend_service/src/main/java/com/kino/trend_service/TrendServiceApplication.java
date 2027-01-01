@@ -4,6 +4,7 @@ import com.kino.commons.events.TitleSearchEvent;
 import com.kino.trend_service.common.Utils;
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.streams.StreamsBuilder;
+import org.apache.kafka.streams.errors.StreamsUncaughtExceptionHandler;
 import org.apache.kafka.streams.kstream.Grouped;
 import org.apache.kafka.streams.kstream.Consumed;
 import org.apache.kafka.streams.kstream.KStream;
@@ -13,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.kafka.StreamsBuilderFactoryBeanCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
 import org.springframework.kafka.support.serializer.JsonSerde;
@@ -27,6 +29,10 @@ public class TrendServiceApplication {
 
 	@Bean
 	public KStream<String, TitleSearchEvent> kStream(StreamsBuilder builder) {
+		return buildTopology(builder);
+	}
+
+	public static KStream<String, TitleSearchEvent> buildTopology(StreamsBuilder builder) {
 		KStream<String, TitleSearchEvent> stream = builder.stream(
 				"title-searches",
 				Consumed.with(Serdes.String(), new JsonSerde<>(TitleSearchEvent.class))
@@ -36,20 +42,26 @@ public class TrendServiceApplication {
 
 		// Group by title and window for 3 minutes
 		stream.groupByKey()
-				.windowedBy(TimeWindows.of(Duration.ofMinutes(minutes)))
-				.count(Materialized.as("title-counts"))
-				.toStream();
+				.windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(minutes)))
+				.count(Materialized.as("title-counts"));
 
 		// Group by genre and window for 3 minutes
 		stream.flatMapValues(TrendServiceApplication::getGenresOrEmpty)
 				.groupBy((key, value) -> value, Grouped.with(Serdes.String(), Serdes.String()))
-				.windowedBy(TimeWindows.of(Duration.ofMinutes(minutes)))
-				.count(Materialized.as("genre-counts"))
-				.toStream();
-
+				.windowedBy(TimeWindows.ofSizeWithNoGrace(Duration.ofMinutes(minutes)))
+				.count(Materialized.as("genre-counts"));
 		return stream;
 	}
 
+	@Bean
+	public StreamsBuilderFactoryBeanCustomizer streamsBuilderFactoryBeanCustomizer() {
+		return factoryBean -> factoryBean.setStreamsUncaughtExceptionHandler(
+				(StreamsUncaughtExceptionHandler) throwable -> {
+					logger.error("Kafka Streams uncaught exception", throwable);
+					return StreamsUncaughtExceptionHandler.StreamThreadExceptionResponse.REPLACE_THREAD;
+				}
+		);
+	}
 
 	public static void main(String[] args) {
 		SpringApplication.run(TrendServiceApplication.class, args);
@@ -58,28 +70,4 @@ public class TrendServiceApplication {
 	private static Iterable<String> getGenresOrEmpty(TitleSearchEvent event) {
 		return event.genres != null ? event.genres : Collections.emptyList();
 	}
-
 }
-//	@Bean
-//	public KStream<String, Title> kStream(StreamsBuilder streamsBuilder) {
-//		KStream<String, Title> stream = streamsBuilder.stream("title-searches", Consumed.with(Serdes.String(), new JsonSerde<>(Title.class)));
-//
-//		// Write the trending titles by a window duration of 60 minutes to MongoDB
-//		stream.map((key, value) -> new KeyValue<>(value.titleConst, value))
-//				.groupByKey()
-//				.windowedBy(TimeWindows.of(Duration.ofMinutes(60)))
-//				.count()
-//				.toStream()
-//				.foreach((key, value) -> mongoTemplate.save(new Trend("title", key.key(), value), "trends"));
-//
-//		// Write the trending genres by a window duration of 60 minutes to MongoDB
-//		stream.flatMapValues(value -> value.genres)
-//				.groupBy((key, value) -> value, Grouped.with(Serdes.String(), Serdes.String()))
-//				.windowedBy(TimeWindows.of(Duration.ofMinutes(60)))
-//				.count()
-//				.toStream()
-//				.foreach((key, value) -> mongoTemplate.save(new Trend("genre", key.key(), value), "trends"));
-//
-//		return stream;
-//	}
-//}
