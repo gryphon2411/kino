@@ -2,15 +2,14 @@ package com.kino.trend_service;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.config.StreamsBuilderFactoryBean;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest(classes = TrendServiceApplication.class, properties = {
 		"SERVICE_PORT=8080",
 		"SERVICE_LOGGING_LEVEL=INFO",
-		"MONGO_HOST_ADDRESS=localhost",
-		"MONGO_HOST_PORT=27017",
-		"MONGO_DATABASE=kino",
-		"MONGO_USERNAME=root",
-		"MONGO_PASSWORD=test-password",
 		"KAFKA_HOSTS=localhost:9092",
 		"KAFKA_USERNAME=root",
 		"KAFKA_PASSWORD=test-password",
@@ -20,9 +19,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 		"spring.security.oauth2.resourceserver.jwt.audiences=kino-data-internal"
 })
 class TrendServiceApplicationTests {
+	@Autowired
+	private StreamsBuilderFactoryBean streamsBuilderFactoryBean;
 
 	@Test
 	void contextLoads() {
+		assertNotNull(streamsBuilderFactoryBean);
+		assertNotNull(
+				streamsBuilderFactoryBean.getStreamsUncaughtExceptionHandler()
+		);
 	}
 
 }

@@ -285,6 +285,12 @@ Important areas:
   - queries the `title-counts` window store
 - `GenreTrendController`
   - queries the `genre-counts` window store
+- `TrendService`
+  - owns window-store queries and lifecycle validation
+- `TrendExceptionHandler`
+  - maps invalid requests and unavailable stores to HTTP 400 and 503 responses
+- `TrendServiceMachineSecurityConfig`
+  - validates machine JWTs and permits `/actuator/health/**` probe endpoints
 
 This service is intentionally downstream of `data_service`. It should derive
 aggregates from events, not become a second catalog API.
@@ -464,7 +470,9 @@ that deployment target.
   A Redis restart deliberately invalidates these ephemeral sessions and sends
   users through normal reauthentication rather than attempting token recovery.
 - Kafka carries the title-return event stream; `trend_service` materializes its
-  window state through Kafka Streams state stores.
+  window state through Kafka Streams state stores. The Kafka Helm release
+  pre-provisions `title-searches` and `trend_service`'s internal repartition and
+  changelog topics.
 - RabbitMQ handles RPC-style messaging for the generative path.
 
 ### Testing

@@ -6,7 +6,7 @@ https://start.spring.io/
 
 - Language: Java
 
-- Spring Boot: 3.1.6
+- Spring Boot: 3.1.10
 
 - Project Metadata:
     - Group: com.kino
@@ -20,7 +20,6 @@ https://start.spring.io/
 - Dependencies:
     - Spring for Apache Kafka
     - Spring for Apache Kafka Streams
-    - Spring Data MongoDB
-    - Spring Data Redis (Access+Driver) NoSQL
+    - Spring Boot Actuator
     - Spring Web
     - Spring Rest Docs

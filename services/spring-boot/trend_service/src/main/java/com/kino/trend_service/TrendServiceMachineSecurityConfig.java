@@ -68,6 +68,7 @@ public class TrendServiceMachineSecurityConfig {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/actuator/health/**").permitAll()
                         .anyRequest().denyAll()
                 )
                 .formLogin(AbstractHttpConfigurer::disable)

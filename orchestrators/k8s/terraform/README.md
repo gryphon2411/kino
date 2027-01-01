@@ -168,7 +168,7 @@ Canonical deployment uses immutable image refs:
    If your environment is slow to pull the seed image, also set `mongodb_seed_job_active_deadline_seconds`.
    Terraform still deploys only digest-pinned refs such as `repo@sha256:...`; mutable tags and preview tags are not the deploy contract.
    Normal releases change the image ref itself; `mongodb_seed_generation` is only the explicit rerun token for reapplying the same seed digest.
-   When Kafka is enabled, the Kafka Helm release creates the shared `title-searches` topic if it is absent during Kafka install or upgrade.
+   When Kafka is enabled, the Kafka Helm release creates the shared `title-searches` topic and the Trend Kafka Streams repartition/changelog topics if they are absent during Kafka install or upgrade.
 6. Run `task deploy`.
 
 `kubectl rollout restart` is acceptable for ad hoc debugging, but it is not the authoritative release mechanism for this repo.
@@ -245,10 +245,15 @@ Canonical deployment uses immutable image refs:
 The Kafka Helm release owns shared user-topic creation for this repo's local
 cluster workflow.
 
-- `title-searches` is created if absent by the Kafka release's provisioning
-  hook during Kafka install or upgrade, before `trend_service` is applied.
+- `title-searches` and the Kafka Streams internal repartition/changelog topics
+  are created if absent by the Kafka release's provisioning hook during Kafka
+  install or upgrade, before `trend_service` is applied.
 - Broker auto topic creation is disabled through an additive broker override, so
   future shared topics must be declared intentionally in infra.
+- Single-node local Kafka pins `offsets.topic.replication.factor`,
+  `transaction.state.log.replication.factor`,
+  `transaction.state.log.min.isr`, and `default.replication.factor` to `1` so
+  consumer groups and Kafka Streams can initialize `__consumer_offsets`.
 - This flow does not reconcile an already-existing topic with the wrong shape or
   configuration; legacy drift must be corrected separately.
 
@@ -396,7 +401,9 @@ Runtime defaults:
 - `playbook.yaml` starts Docker-backed Minikube with `MINIKUBE_CPUS=6` and `MINIKUBE_MEMORY=14G` unless you choose larger values in the shell or `.env`; its Docker cgroup has no swap
 - `mongodb_seed_image_ref` must be the digest-pinned `mongoSeedImageRef` from `jobs/.artifacts/release-manifest.json`
 - enabled service Deployments must receive digest-pinned `*_image_ref` values copied from the corresponding GitHub Actions publish run
-- when Kafka is enabled, the release creates the shared `title-searches` topic if absent during Kafka install or upgrade; this is not in-place reconciliation
+- when Kafka is enabled, the release creates `title-searches` and the Trend
+  Kafka Streams repartition/changelog topics if absent during Kafka install or
+  upgrade; this is not in-place reconciliation
 - `mongodb_seed_generation` is the declarative rerun token for the same seed digest; normal releases should not need it
 - `mongodb_seed_job_active_deadline_seconds` defaults to `1800` so the canonical Job budget covers image pull + restore on slower local environments; increase it if needed
 - `deploy` performs `terraform init`, `validate`, `plan`, and an apply with parallelism 2; it does not mutate Vault state

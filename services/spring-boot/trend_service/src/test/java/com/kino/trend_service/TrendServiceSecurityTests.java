@@ -2,6 +2,8 @@ package com.kino.trend_service;
 
 import com.kino.trend_service.controllers.GenreTrendController;
 import com.kino.trend_service.controllers.TitleTrendController;
+import com.kino.trend_service.controllers.TrendExceptionHandler;
+import com.kino.trend_service.service.TrendService;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -16,6 +18,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.apache.kafka.streams.KafkaStreams;
 import org.apache.kafka.streams.StoreQueryParameters;
+import org.apache.kafka.streams.errors.InvalidStateStoreException;
 import org.apache.kafka.streams.kstream.Windowed;
 import org.apache.kafka.streams.state.KeyValueIterator;
 import org.apache.kafka.streams.state.ReadOnlyWindowStore;
@@ -48,6 +51,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -57,6 +61,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(classes = TrendServiceSecurityTests.TestApplication.class)
 @AutoConfigureMockMvc
+@SuppressWarnings({"unchecked", "rawtypes"})
 class TrendServiceSecurityTests {
     private static final String REQUIRED_SCOPE = "kino.agent.curator.read";
     private static final String REQUIRED_AUDIENCE = "kino-data-internal";
@@ -103,6 +108,7 @@ class TrendServiceSecurityTests {
     }
 
     @BeforeEach
+    @SuppressWarnings({"unchecked", "rawtypes"})
     void setUp() {
         this.kafkaStreams = mock(KafkaStreams.class);
         @SuppressWarnings("unchecked")
@@ -116,6 +122,8 @@ class TrendServiceSecurityTests {
 
         when(this.streamsBuilderFactoryBean.getKafkaStreams())
                 .thenReturn(this.kafkaStreams);
+        when(this.kafkaStreams.state())
+                .thenReturn(KafkaStreams.State.RUNNING);
         doReturn(windowStore)
                 .when(this.kafkaStreams)
                 .store(any(StoreQueryParameters.class));
@@ -128,6 +136,56 @@ class TrendServiceSecurityTests {
     void unauthenticatedTrendLookupIsRejected() throws Exception {
         this.mockMvc.perform(get("/trends/titles?minutes=3"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void actuatorHealthEndpointsAreUnauthenticated() throws Exception {
+        this.mockMvc.perform(get("/actuator/health/liveness"))
+                .andExpect(status().isOk());
+        this.mockMvc.perform(get("/actuator/health/readiness"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void unknownEndpointIsDeniedByFallbackSecurity() throws Exception {
+        this.mockMvc.perform(get("/unknown"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void invalidMinutesReturnsBadRequest() throws Exception {
+        this.mockMvc.perform(
+                        get("/trends/titles?minutes=0")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + this.machineToken(
+                                                issuerUri,
+                                                REQUIRED_AUDIENCE,
+                                                REQUIRED_SCOPE
+                                        )
+                                )
+                )
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unavailableStoreReturnsServiceUnavailable() throws Exception {
+        doThrow(new InvalidStateStoreException("store is rebalancing"))
+                .when(this.kafkaStreams)
+                .store(any(StoreQueryParameters.class));
+
+        this.mockMvc.perform(
+                        get("/trends/titles?minutes=3")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + this.machineToken(
+                                                issuerUri,
+                                                REQUIRED_AUDIENCE,
+                                                REQUIRED_SCOPE
+                                        )
+                                )
+                )
+                .andExpect(status().isServiceUnavailable());
     }
 
     @Test
@@ -302,6 +360,8 @@ class TrendServiceSecurityTests {
     @Import({
             TitleTrendController.class,
             GenreTrendController.class,
+            TrendService.class,
+            TrendExceptionHandler.class,
             TrendServiceMachineSecurityConfig.class,
             TestBeans.class
     })
