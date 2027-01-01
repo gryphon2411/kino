@@ -15,7 +15,7 @@ applyTo: '**/*.java, **/*.kt'
 ## Spring Boot Instructions for Kino
 
 ### Project Structure
-- Java 17 with Spring Boot 3.1.6
+- Java 17 with Spring Boot 3.1.x (per each module's build.gradle)
 - Gradle as build tool
 - Multi-module project structure with commons module
 - Feature-based package organization (e.g., titles package contains controller, service, repository for titles)
