@@ -75,3 +75,18 @@ provisioning:
     - name: title-searches
       partitions: 1
       replicationFactor: 1
+    - name: trend-service-genre-counts-repartition
+      partitions: 1
+      replicationFactor: 1
+      config:
+        cleanup.policy: delete
+    - name: trend-service-title-counts-changelog
+      partitions: 1
+      replicationFactor: 1
+      config:
+        cleanup.policy: "compact,delete"
+    - name: trend-service-genre-counts-changelog
+      partitions: 1
+      replicationFactor: 1
+      config:
+        cleanup.policy: "compact,delete"

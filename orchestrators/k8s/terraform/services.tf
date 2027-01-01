@@ -914,15 +914,6 @@ resource "kubernetes_deployment" "trend_service" {
 
           port { container_port = 8080 }
 
-          # DRY: MongoDB connection
-          dynamic "env" {
-            for_each = local.mongo_env
-            content {
-              name  = env.value.name
-              value = env.value.value
-            }
-          }
-
           env {
             name  = "SERVICE_PORT"
             value = "8080"
@@ -960,6 +951,34 @@ resource "kubernetes_deployment" "trend_service" {
               name  = env.value.name
               value = env.value.value
             }
+          }
+
+          liveness_probe {
+            http_get {
+              path = "/actuator/health/liveness"
+              port = 8080
+            }
+            period_seconds    = 10
+            failure_threshold = 3
+          }
+
+          startup_probe {
+            http_get {
+              path = "/actuator/health/liveness"
+              port = 8080
+            }
+            period_seconds    = 5
+            failure_threshold = 24
+          }
+
+          readiness_probe {
+            http_get {
+              path = "/actuator/health/readiness"
+              port = 8080
+            }
+            initial_delay_seconds = 10
+            period_seconds        = 5
+            failure_threshold     = 3
           }
         }
       }
